@@ -313,3 +313,155 @@ function getOrCreateFolder_(folderName) {
   }
   return DriveApp.createFolder(folderName);
 }
+
+
+// ===== Cloud Vision API =====
+
+/**
+ * Cloud Vision APIの結果を使ってスライドに追加
+ */
+function addSlideWithAdvancedReconstruction(presentationId, imageBase64, apiKey, pageNumber) {
+  try {
+    // 1. まず背景画像としてスライドを追加
+    var result = addSlideWithBackground(presentationId, imageBase64, pageNumber);
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+    
+    // 2. Cloud Vision APIでテキスト座標を取得
+    var ocrData = callCloudVisionAPI_(imageBase64, apiKey);
+    if (!ocrData || !ocrData.responses || ocrData.responses.length === 0) {
+      return { success: true, pageNumber: pageNumber, warning: 'OCRデータなし' };
+    }
+    
+    var textAnnotations = ocrData.responses[0].textAnnotations;
+    if (!textAnnotations || textAnnotations.length < 2) {
+      // テキストがない場合 (index 0 is full text, 1+ are words/blocks? Actually usually fullTextAnnotation is better but let's see)
+      return { success: true, pageNumber: pageNumber, warning: 'テキスト検出なし' };
+    }
+
+    // 3. スライドにテキストボックスを重ねる
+    var presentation = SlidesApp.openById(presentationId);
+    var slides = presentation.getSlides();
+    var slide = slides[slides.length - 1]; // 最後に追加されたスライド
+    var pageWidth = presentation.getPageWidth();
+    var pageHeight = presentation.getPageHeight();
+    
+    // Cloud Visionの座標系は画像のピクセル数。スライドのサイズ(pt)に合わせる必要あり。
+    // fullTextAnnotation.pages[0].width/height が画像のサイズ
+    var fullTextAnnotation = ocrData.responses[0].fullTextAnnotation;
+    if (!fullTextAnnotation || !fullTextAnnotation.pages || fullTextAnnotation.pages.length === 0) {
+       return { success: true, pageNumber: pageNumber };
+    }
+    
+    var imgWidth = fullTextAnnotation.pages[0].width;
+    var imgHeight = fullTextAnnotation.pages[0].height;
+    var scaleX = pageWidth / imgWidth;
+    var scaleY = pageHeight / imgHeight;
+
+    // ブロックごとに処理
+    var blocks = fullTextAnnotation.pages[0].blocks;
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      var boxText = "";
+      
+      // パラグラフ -> ワード -> シンボル を結合
+      for (var j = 0; j < block.paragraphs.length; j++) {
+        var para = block.paragraphs[j];
+        for (var k = 0; k < para.words.length; k++) {
+          var word = para.words[k];
+          for (var l = 0; l < word.symbols.length; l++) {
+            boxText += word.symbols[l].text;
+            if (word.symbols[l].property && word.symbols[l].property.detectedBreak) {
+               // 改行やスペースの処理
+               var breakType = word.symbols[l].property.detectedBreak.type;
+               if (breakType === 'SPACE') boxText += ' ';
+               if (breakType === 'EOL_SURE_SPACE' || breakType === 'LINE_BREAK') boxText += '\n';
+            }
+          }
+        }
+      }
+      
+      if (!boxText.trim()) continue;
+
+      // バウンディングボックス計算
+      var vertices = block.boundingBox.vertices;
+      // verticesは4点。左上(min_x, min_y)と右下(max_x, max_y)を求める
+      var xs = vertices.map(function(v) { return v.x || 0; });
+      var ys = vertices.map(function(v) { return v.y || 0; });
+      var minX = Math.min.apply(null, xs);
+      var maxX = Math.max.apply(null, xs);
+      var minY = Math.min.apply(null, ys);
+      var maxY = Math.max.apply(null, ys);
+      
+      var x = minX * scaleX;
+      var y = minY * scaleY;
+      var w = (maxX - minX) * scaleX;
+      var h = (maxY - minY) * scaleY;
+      
+      // テキストボックス作成
+      // 微調整: 完全にピッタリだと文字が溢れることがあるので少し余裕を持たせる？
+      // あるいは、背景色をつけて元の文字を隠す
+      var textBox = slide.insertTextBox(boxText, x, y, w, h + 2); // 若干高さを足す
+      
+      var style = textBox.getText().getTextStyle();
+      style.setFontSize(10); // 仮のサイズ。本当は高さから推測したいが難しい
+      style.setForegroundColor('#000000');
+      
+      // 背景色を白（不透明）にして元の文字を隠す
+      textBox.getFill().setSolidFill('#FFFFFF');
+      
+      //枠線なし
+      textBox.getBorder().setTransparent();
+      
+      // 文字サイズ自動調整（簡易的）
+      // 高さに対してある程度フィットさせる
+      var estFontSize = (h / boxText.split('\n').length) * 0.7; 
+      if (estFontSize < 6) estFontSize = 6;
+      if (estFontSize > 100) estFontSize = 100;
+      style.setFontSize(estFontSize);
+    }
+    
+    return { success: true, pageNumber: pageNumber };
+  } catch (e) {
+    return { success: false, pageNumber: pageNumber, error: e.message };
+  }
+}
+
+/**
+ * Cloud Vision API 呼び出し
+ */
+function callCloudVisionAPI_(imageBase64, apiKey) {
+  var url = 'https://vision.googleapis.com/v1/images:annotate?key=' + apiKey;
+  
+  var payload = {
+    requests: [
+      {
+        image: {
+          content: imageBase64
+        },
+        features: [
+          {
+            type: "TEXT_DETECTION" // DOCUMENT_TEXT_DETECTION の方が詳細だが、TEXT_DETECTIONで十分な場合も
+          }
+        ]
+      }
+    ]
+  };
+  
+  var options = {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+  
+  var response = UrlFetchApp.fetch(url, options);
+  var json = JSON.parse(response.getContentText());
+  
+  if (json.error) {
+    throw new Error('Cloud Vision API Error: ' + json.error.message);
+  }
+  
+  return json;
+}

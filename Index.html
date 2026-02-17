@@ -301,48 +301,60 @@
             </div>
             <input type="file" id="fileInput" accept="application/pdf" onchange="handleFileSelect(this)">
 
-            <div class="option-group">
-                <label>
-                    <input type="checkbox" id="extractText" checked>
-                    OCRでテキストボックスも追加
-                </label>
-            </div>
+            <label style="border-bottom:none">
+                <input type="checkbox" id="extractText" checked>
+                OCRでテキストボックスも追加
+            </label>
         </div>
 
-        <button class="btn btn-primary" id="convertBtn" disabled onclick="startConversion()">
-            変換開始
-        </button>
-
-        <!-- プレビュー -->
-        <div class="card hidden" id="previewCard">
-            <h2>② プレビュー</h2>
-            <div class="preview-grid" id="previewGrid"></div>
-        </div>
-
-        <!-- 進捗 -->
-        <div class="card hidden" id="progressSection">
-            <h2>
-                ③ 変換中
-                <span class="step-status pending" id="stepImages">画像化</span>
-                <span class="step-status pending" id="stepOCR">OCR</span>
-                <span class="step-status pending" id="stepText">テキスト配置</span>
-            </h2>
-            <div class="progress-bar-container">
-                <div class="progress-bar" id="progressBar"></div>
-            </div>
-            <div class="progress-text" id="progressText">準備中...</div>
-            <div class="log-area" id="logArea"></div>
-        </div>
-
-        <!-- 結果 -->
-        <div class="card hidden" id="resultSection">
-            <h2>✅ 変換完了！</h2>
-            <div class="result-link" id="resultLink"></div>
-            <p style="font-size:12px;color:#666;margin-top:12px;text-align:center">
-                テキストボックスはスライド下部に配置されています。<br>
-                Googleスライド上で自由に移動・編集してください。
+        <div style="margin-top:16px; padding-top:16px; border-top:1px solid #eee">
+            <label style="display:block;margin-bottom:8px;font-weight:600">
+                🔑 Cloud Vision API キー (任意・推奨)
+            </label>
+            <input type="text" id="apiKey" placeholder="AIzaSy..."
+                style="width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-family:monospace">
+            <p style="font-size:12px;color:#666;margin-top:4px">
+                入力すると「高度な再構築モード」になります。<br>
+                画像とテキストを分離し、元のレイアウトを保ったまま編集可能にします。<br>
+                <a href="https://console.cloud.google.com/apis/credentials" target="_blank">APIキーの取得はこちら</a>
             </p>
         </div>
+    </div>
+
+    <button class="btn btn-primary" id="convertBtn" disabled onclick="startConversion()">
+        変換開始
+    </button>
+
+    <!-- プレビュー -->
+    <div class="card hidden" id="previewCard">
+        <h2>② プレビュー</h2>
+        <div class="preview-grid" id="previewGrid"></div>
+    </div>
+
+    <!-- 進捗 -->
+    <div class="card hidden" id="progressSection">
+        <h2>
+            ③ 変換中
+            <span class="step-status pending" id="stepImages">画像化</span>
+            <span class="step-status pending" id="stepOCR">OCR</span>
+            <span class="step-status pending" id="stepText">テキスト配置</span>
+        </h2>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">準備中...</div>
+        <div class="log-area" id="logArea"></div>
+    </div>
+
+    <!-- 結果 -->
+    <div class="card hidden" id="resultSection">
+        <h2>✅ 変換完了！</h2>
+        <div class="result-link" id="resultLink"></div>
+        <p style="font-size:12px;color:#666;margin-top:12px;text-align:center">
+            テキストボックスはスライド下部に配置されています。<br>
+            Googleスライド上で自由に移動・編集してください。
+        </p>
+    </div>
     </div>
 
     <!-- pdf.js CDN -->
@@ -436,9 +448,19 @@
 
                 show('previewCard');
 
-                // 各ページを画像化してスライド追加
+                // Cloud Vision APIキーがある場合は高度な処理を使用
+                var apiKey = document.getElementById('apiKey').value.trim();
+                var useAdvancedMode = apiKey.length > 0;
+
+                if (useAdvancedMode) {
+                    log('🚀 高度な再構築モード (Cloud Vision) で処理します', 'info');
+                    setStepStatus('stepOCR', 'active'); // 同時に行うのでOCRもアクティブに
+                    setStepStatus('stepText', 'active');
+                }
+
+                // 各ページを処理
                 for (var i = 1; i <= totalPages; i++) {
-                    updateProgress(i - 1, totalPages, '画像化: ページ ' + i + '/' + totalPages);
+                    updateProgress(i - 1, totalPages, (useAdvancedMode ? '解析・再構築: ' : '画像化: ') + 'ページ ' + i + '/' + totalPages);
                     addPreviewItem(i, 'processing');
 
                     var page = await pdf.getPage(i);
@@ -454,11 +476,22 @@
                     var imageBase64 = canvas.toDataURL('image/png').split(',')[1];
                     updatePreviewItem(i, canvas.toDataURL('image/png'));
 
-                    var result = await gasCall('addSlideWithBackground', presentation.id, imageBase64, i);
+                    var result;
+                    if (useAdvancedMode) {
+                        // 高度モード: 画像追加 + OCR解析 + テキスト配置を一気に行う
+                        result = await gasCall('addSlideWithAdvancedReconstruction', presentation.id, imageBase64, apiKey, i);
+                    } else {
+                        // 通常モード: 背景画像のみ追加
+                        result = await gasCall('addSlideWithBackground', presentation.id, imageBase64, i);
+                    }
 
                     if (result.success) {
                         setPreviewStatus(i, 'done');
-                        log('✅ ページ ' + i + ' 画像化完了', 'success');
+                        if (useAdvancedMode && result.warning) {
+                            log('⚠️ ページ ' + i + ': ' + result.warning, 'warn');
+                        } else {
+                            log('✅ ページ ' + i + (useAdvancedMode ? ' 再構築完了' : ' 画像化完了'), 'success');
+                        }
                     } else {
                         setPreviewStatus(i, 'error');
                         log('❌ ページ ' + i + ' エラー: ' + result.error, 'error');
@@ -466,12 +499,16 @@
                 }
 
                 setStepStatus('stepImages', 'done');
-                updateProgress(totalPages, totalPages, '画像化完了！');
+                if (useAdvancedMode) {
+                    setStepStatus('stepOCR', 'done');
+                    setStepStatus('stepText', 'done');
+                }
+                updateProgress(totalPages, totalPages, '処理完了！');
 
 
-                // ===== Phase B: OCRテキスト抽出 + テキストボックス追加 =====
+                // ===== Phase B: OCRテキスト抽出 (通常モードのみ) =====
 
-                if (includeText) {
+                if (includeText && !useAdvancedMode) {
                     setStepStatus('stepOCR', 'active');
                     log('🔍 OCR処理を開始...（少し時間がかかります）', 'info');
                     updateProgress(0, 1, 'OCR処理中...');
