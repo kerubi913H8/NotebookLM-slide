@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+            background: #f0f2f5;
+            color: #1a1a1a;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 24px 16px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1a73e8;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        .card h2 {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafafa;
+        }
+
+        .upload-area:hover {
+            border-color: #1a73e8;
+            background: #f0f7ff;
+        }
+
+        .upload-area.has-file {
+            border-color: #34a853;
+            background: #f0faf3;
+        }
+
+        .upload-area .icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        .upload-area .text {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .upload-area .filename {
+            font-size: 14px;
+            font-weight: 600;
+            color: #34a853;
+            margin-top: 4px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .option-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .option-group label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #1a73e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1557b0;
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .progress-bar-container {
+            background: #e0e0e0;
+            border-radius: 6px;
+            height: 8px;
+            margin: 12px 0;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: #1a73e8;
+            border-radius: 6px;
+            transition: width 0.3s;
+            width: 0%;
+        }
+
+        .progress-text {
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+        }
+
+        .log-area {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            max-height: 240px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .log-item {
+            padding: 2px 0;
+        }
+
+        .log-item.success {
+            color: #34a853;
+        }
+
+        .log-item.error {
+            color: #ea4335;
+        }
+
+        .log-item.info {
+            color: #666;
+        }
+
+        .log-item.warn {
+            color: #ea8600;
+        }
+
+        .result-link {
+            display: block;
+            padding: 16px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 12px;
+        }
+
+        .result-link a {
+            color: #1a73e8;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .result-link a:hover {
+            text-decoration: underline;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .preview-item {
+            position: relative;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+        }
+
+        .preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .preview-item .page-num {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .preview-item.processing {
+            opacity: 0.5;
+        }
+
+        .preview-item.done {
+            border-color: #34a853;
+        }
+
+        .preview-item.error {
+            border-color: #ea4335;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .step-status {
+            display: inline-block;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 8px;
+        }
+
+        .step-status.pending {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .step-status.active {
+            background: #e3f2fd;
+            color: #1a73e8;
+        }
+
+        .step-status.done {
+            background: #e8f5e9;
+            color: #34a853;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 NotebookLM → Googleスライド</h1>
+            <p>PDFをアップロードして、編集可能なGoogleスライドに変換</p>
+        </div>
+
+        <!-- ファイル選択 -->
+        <div class="card" id="uploadCard">
+            <h2>① PDFファイルを選択</h2>
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div class="icon">📎</div>
+                <div class="text">クリックしてPDFを選択<br>またはドラッグ＆ドロップ</div>
+                <div class="filename hidden" id="fileName"></div>
+            </div>
+            <input type="file" id="fileInput" accept="application/pdf" onchange="handleFileSelect(this)">
+
+            <div class="option-group">
+                <label>
+                    <input type="checkbox" id="extractText" checked>
+                    OCRでテキストボックスも追加
+                </label>
+            </div>
+        </div>
+
+        <button class="btn btn-primary" id="convertBtn" disabled onclick="startConversion()">
+            変換開始
+        </button>
+
+        <!-- プレビュー -->
+        <div class="card hidden" id="previewCard">
+            <h2>② プレビュー</h2>
+            <div class="preview-grid" id="previewGrid"></div>
+        </div>
+
+        <!-- 進捗 -->
+        <div class="card hidden" id="progressSection">
+            <h2>
+                ③ 変換中
+                <span class="step-status pending" id="stepImages">画像化</span>
+                <span class="step-status pending" id="stepOCR">OCR</span>
+                <span class="step-status pending" id="stepText">テキスト配置</span>
+            </h2>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="progress-text" id="progressText">準備中...</div>
+            <div class="log-area" id="logArea"></div>
+        </div>
+
+        <!-- 結果 -->
+        <div class="card hidden" id="resultSection">
+            <h2>✅ 変換完了！</h2>
+            <div class="result-link" id="resultLink"></div>
+            <p style="font-size:12px;color:#666;margin-top:12px;text-align:center">
+                テキストボックスはスライド下部に配置されています。<br>
+                Googleスライド上で自由に移動・編集してください。
+            </p>
+        </div>
+    </div>
+
+    <!-- pdf.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        var selectedFile = null;
+
+
+        // ===== ファイル選択 =====
+
+        function handleFileSelect(input) {
+            var file = input.files[0];
+            if (!file) return;
+            if (file.type !== 'application/pdf') {
+                alert('PDFファイルを選択してください');
+                return;
+            }
+
+            selectedFile = file;
+
+            var area = document.getElementById('uploadArea');
+            area.classList.add('has-file');
+            area.querySelector('.icon').textContent = '✅';
+            area.querySelector('.text').textContent = 'ファイル選択済み';
+
+            var nameEl = document.getElementById('fileName');
+            nameEl.textContent = file.name + ' (' + formatSize(file.size) + ')';
+            nameEl.classList.remove('hidden');
+
+            document.getElementById('convertBtn').disabled = false;
+        }
+
+        // ドラッグ＆ドロップ
+        (function () {
+            var area = document.getElementById('uploadArea');
+            area.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                area.style.borderColor = '#1a73e8';
+            });
+            area.addEventListener('dragleave', function () {
+                if (!selectedFile) area.style.borderColor = '#ccc';
+            });
+            area.addEventListener('drop', function (e) {
+                e.preventDefault();
+                var file = e.dataTransfer.files[0];
+                if (file && file.type === 'application/pdf') {
+                    var input = document.getElementById('fileInput');
+                    var dt = new DataTransfer();
+                    dt.items.add(file);
+                    input.files = dt.files;
+                    handleFileSelect(input);
+                }
+            });
+        })();
+
+
+        // ===== メイン変換処理 =====
+
+        async function startConversion() {
+            if (!selectedFile) return;
+
+            var btn = document.getElementById('convertBtn');
+            btn.disabled = true;
+            btn.textContent = '変換中...';
+
+            var includeText = document.getElementById('extractText').checked;
+
+            show('progressSection');
+            setStepStatus('stepImages', 'active');
+
+            try {
+                // ===== Phase A: PDF → 画像 → スライド背景 =====
+
+                log('📄 PDFを読み込み中...', 'info');
+                var arrayBuffer = await selectedFile.arrayBuffer();
+                // ★ pdf.jsがArrayBufferを消費する前にコピーを保存（OCR用）
+                var pdfArrayBufferCopy = arrayBuffer.slice(0);
+                var pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                var totalPages = pdf.numPages;
+                log('📄 ' + totalPages + 'ページ検出', 'info');
+
+                // プレゼンテーション作成
+                log('🎨 Googleスライドを作成中...', 'info');
+                var title = selectedFile.name.replace(/\.pdf$/i, '');
+                var presentation = await gasCall('createPresentation', title);
+                log('🎨 プレゼンテーション作成完了 (ID: ' + presentation.id + ')', 'success');
+
+                show('previewCard');
+
+                // 各ページを画像化してスライド追加
+                for (var i = 1; i <= totalPages; i++) {
+                    updateProgress(i - 1, totalPages, '画像化: ページ ' + i + '/' + totalPages);
+                    addPreviewItem(i, 'processing');
+
+                    var page = await pdf.getPage(i);
+                    var scale = 2;
+                    var viewport = page.getViewport({ scale: scale });
+
+                    var canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    var ctx = canvas.getContext('2d');
+                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+                    var imageBase64 = canvas.toDataURL('image/png').split(',')[1];
+                    updatePreviewItem(i, canvas.toDataURL('image/png'));
+
+                    var result = await gasCall('addSlideWithBackground', presentation.id, imageBase64, i);
+
+                    if (result.success) {
+                        setPreviewStatus(i, 'done');
+                        log('✅ ページ ' + i + ' 画像化完了', 'success');
+                    } else {
+                        setPreviewStatus(i, 'error');
+                        log('❌ ページ ' + i + ' エラー: ' + result.error, 'error');
+                    }
+                }
+
+                setStepStatus('stepImages', 'done');
+                updateProgress(totalPages, totalPages, '画像化完了！');
+
+
+                // ===== Phase B: OCRテキスト抽出 + テキストボックス追加 =====
+
+                if (includeText) {
+                    setStepStatus('stepOCR', 'active');
+                    log('🔍 OCR処理を開始...（少し時間がかかります）', 'info');
+                    updateProgress(0, 1, 'OCR処理中...');
+
+                    // PDF全体をBase64にしてGASに送信
+                    var pdfBase64 = arrayBufferToBase64(pdfArrayBufferCopy);
+                    var ocrResult = await gasCall('extractTextWithOCR', pdfBase64, selectedFile.name);
+
+                    if (ocrResult.success && ocrResult.pages.length > 0) {
+                        setStepStatus('stepOCR', 'done');
+                        log('🔍 OCR完了: ' + ocrResult.pages.length + 'ページ分のテキスト取得', 'success');
+
+                        // テキストの概要をログに表示
+                        ocrResult.pages.forEach(function (text, idx) {
+                            var preview = text.substring(0, 50).replace(/\n/g, ' ');
+                            log('   ページ ' + (idx + 1) + ': ' + preview + '...', 'info');
+                        });
+
+                        // テキストボックスを各スライドに追加
+                        setStepStatus('stepText', 'active');
+                        log('📝 テキストボックスを配置中...', 'info');
+
+                        var textPages = ocrResult.pages;
+                        for (var j = 0; j < Math.min(textPages.length, totalPages); j++) {
+                            updateProgress(j, textPages.length, 'テキスト配置: ' + (j + 1) + '/' + textPages.length);
+
+                            var textResult = await gasCall('addTextBoxToSlide', presentation.id, j, textPages[j]);
+
+                            if (textResult.success) {
+                                if (textResult.skipped) {
+                                    log('   ページ ' + (j + 1) + ': テキストなし（スキップ）', 'info');
+                                } else {
+                                    log('✅ ページ ' + (j + 1) + ' テキストボックス追加', 'success');
+                                }
+                            } else {
+                                log('⚠️ ページ ' + (j + 1) + ' テキスト追加失敗: ' + textResult.error, 'warn');
+                            }
+                        }
+
+                        setStepStatus('stepText', 'done');
+
+                    } else {
+                        setStepStatus('stepOCR', 'done');
+                        setStepStatus('stepText', 'done');
+
+                        if (ocrResult.error) {
+                            log('⚠️ OCRエラー: ' + ocrResult.error, 'warn');
+                        } else {
+                            log('⚠️ OCRでテキストを検出できませんでした', 'warn');
+                        }
+                    }
+                } else {
+                    setStepStatus('stepOCR', 'done');
+                    setStepStatus('stepText', 'done');
+                }
+
+
+                // ===== Phase C: 出力フォルダに移動 =====
+
+                log('📁 出力フォルダに移動中...', 'info');
+                await gasCall('moveToOutputFolder', presentation.id);
+
+                // 完了
+                updateProgress(1, 1, '完了！');
+                showResult(presentation.url);
+                log('🎉 変換完了！Googleスライドを開いて編集してください', 'success');
+
+            } catch (e) {
+                log('❌ エラー: ' + e.message, 'error');
+                console.error(e);
+                alert('変換エラー: ' + e.message);
+            }
+
+            btn.disabled = false;
+            btn.textContent = '変換開始';
+        }
+
+
+        // ===== GAS通信 =====
+
+        function gasCall(functionName) {
+            var args = Array.prototype.slice.call(arguments, 1);
+            return new Promise(function (resolve, reject) {
+                var runner = google.script.run
+                    .withSuccessHandler(resolve)
+                    .withFailureHandler(function (err) {
+                        reject(new Error(err.message || err));
+                    });
+
+                switch (args.length) {
+                    case 0: runner[functionName](); break;
+                    case 1: runner[functionName](args[0]); break;
+                    case 2: runner[functionName](args[0], args[1]); break;
+                    case 3: runner[functionName](args[0], args[1], args[2]); break;
+                    case 4: runner[functionName](args[0], args[1], args[2], args[3]); break;
+                    default: reject(new Error('引数が多すぎます'));
+                }
+            });
+        }
+
+
+        // ===== ユーティリティ =====
+
+        function arrayBufferToBase64(buffer) {
+            var binary = '';
+            var bytes = new Uint8Array(buffer);
+            var chunkSize = 8192;
+            for (var i = 0; i < bytes.length; i += chunkSize) {
+                var chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+                binary += String.fromCharCode.apply(null, chunk);
+            }
+            return btoa(binary);
+        }
+
+        function show(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function setStepStatus(id, status) {
+            var el = document.getElementById(id);
+            el.className = 'step-status ' + status;
+        }
+
+        function updateProgress(current, total, text) {
+            var pct = total > 0 ? Math.round((current / total) * 100) : 0;
+            document.getElementById('progressBar').style.width = pct + '%';
+            document.getElementById('progressText').textContent = text;
+        }
+
+        function log(message, type) {
+            var area = document.getElementById('logArea');
+            var item = document.createElement('div');
+            item.className = 'log-item ' + (type || 'info');
+            item.textContent = message;
+            area.appendChild(item);
+            area.scrollTop = area.scrollHeight;
+        }
+
+        function addPreviewItem(pageNum, status) {
+            var grid = document.getElementById('previewGrid');
+            var div = document.createElement('div');
+            div.className = 'preview-item ' + status;
+            div.id = 'preview-' + pageNum;
+            div.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#999;font-size:12px">読込中...</div>'
+                + '<span class="page-num">' + pageNum + '</span>';
+            grid.appendChild(div);
+        }
+
+        function updatePreviewItem(pageNum, imgSrc) {
+            var div = document.getElementById('preview-' + pageNum);
+            if (div) {
+                var img = document.createElement('img');
+                img.src = imgSrc;
+                div.innerHTML = '';
+                div.appendChild(img);
+                var span = document.createElement('span');
+                span.className = 'page-num';
+                span.textContent = pageNum;
+                div.appendChild(span);
+            }
+        }
+
+        function setPreviewStatus(pageNum, status) {
+            var div = document.getElementById('preview-' + pageNum);
+            if (div) div.className = 'preview-item ' + status;
+        }
+
+        function showResult(url) {
+            show('resultSection');
+            document.getElementById('resultLink').innerHTML =
+                '<a href="' + url + '" target="_blank">🔗 Googleスライドを開く</a>';
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1048576).toFixed(1) + ' MB';
+        }
+    </script>
+</body>
+
+</html>
